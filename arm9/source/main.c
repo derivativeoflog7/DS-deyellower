@@ -52,7 +52,6 @@ int main(int argc, char **argv) {
 
     // Main loop
     while (1) {
-        GeneralStatus general_status = getGeneralStatus();
         swiWaitForVBlank();
         
         // Read keys
@@ -72,6 +71,7 @@ int main(int argc, char **argv) {
 
 
         if (!error) {
+            GeneralStatus general_status = getGeneralStatus();
             // Handle inputs
             switch (general_status.current_status) {
                 case MAIN_MENU:
