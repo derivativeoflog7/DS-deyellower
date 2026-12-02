@@ -25,10 +25,10 @@ int main(int argc, char **argv) {
     fifoSetValue32Handler(FIFO_USER_01, FIFO_handler, NULL);
 
     // Check console type, and error out if necessary
-    while (console_type == WAITING_RESPONSE) {}
+    while (console_type == WAITING_RESPONSE) {swiWaitForVBlank();}
+    bool error = false;
 #ifndef SKIP_CONSOLE_CHECK
     assert(console_type != UNKNOWN);
-    bool error = false;
     if (console_type == DSI && !isDSiMode()) {
         error = true;
         consoleSelect(&top_console);
@@ -41,17 +41,6 @@ int main(int argc, char **argv) {
         print3DSError();
         consoleSelect(&bottom_console);
         print3DSError();
-    }
-
-    if (error) {
-        while (1) {
-            swiWaitForVBlank();
-            scanKeys();
-            const u16 keys_down = keysDown();
-
-            if (keys_down & KEY_START)
-                return 0;
-        }
     }
 #endif
 #if defined(SKIP_CONSOLE_CHECK) || defined(SELECT_TO_STOP)
@@ -73,68 +62,76 @@ int main(int argc, char **argv) {
             keys_up = keysUp();
 
         // Start to shut down works anywhere anytime
-        if (keys_down & KEY_START)
-            systemShutDown();
-
-        // Handle inputs
-        switch (general_status.current_status) {
-            case MAIN_MENU:
-                handleMainMenuInput(
-                    keys_down,
-                    keys_held
-                );
-                break;
-            case SETTINGS_MENU:
-                handleSettingsInput(
-                    keys_down
-                );
-                break;
-            case RUNNING_PROCESS:
-                fadeColors();
-                handleProcessInput(
-                    keys_held,
-                    keys_down,
-                    keys_up
-                );
-                break;
+        if (keys_down & KEY_START) {
+            fifoSendValue32(FIFO_USER_01, 0);
+            if (error)
+                return 0;
+            else
+                systemShutDown();
         }
 
 
-        // Reprint top screen if needed
-        if(general_status.do_reprint_top) {
-            nocashMessage("Reprint top");
-            consoleSelect(&top_console);
-            consoleClear();
-            switch(general_status.current_status) {
-                case MAIN_MENU:
-                case SETTINGS_MENU:
-                    printBanner();
-                    break;
-                case RUNNING_PROCESS:
-                    printProcess(&top_console);
-                    break;
-            }
-            
-            setReprintTop(false);
-        }
-
-        // Reprint bottom screen if needed
-        if (general_status.do_reprint_bottom) {
-            nocashMessage("Reprint bottom");
-            consoleSelect(&bottom_console);
-            consoleClear();
+        if (!error) {
+            // Handle inputs
             switch (general_status.current_status) {
                 case MAIN_MENU:
-                    printMainMenu();
+                    handleMainMenuInput(
+                        keys_down,
+                        keys_held
+                    );
                     break;
                 case SETTINGS_MENU:
-                    printSettingsMenu(&bottom_console);
+                    handleSettingsInput(
+                        keys_down
+                    );
                     break;
                 case RUNNING_PROCESS:
-                    printProcess(&bottom_console);
+                    fadeColors();
+                    handleProcessInput(
+                        keys_held,
+                        keys_down,
+                        keys_up
+                    );
                     break;
             }
-            setReprintBottom(false);
+
+
+            // Reprint top screen if needed
+            if(general_status.do_reprint_top) {
+                nocashMessage("Reprint top");
+                consoleSelect(&top_console);
+                consoleClear();
+                switch(general_status.current_status) {
+                    case MAIN_MENU:
+                    case SETTINGS_MENU:
+                        printBanner();
+                        break;
+                    case RUNNING_PROCESS:
+                        printProcess(&top_console);
+                        break;
+                }
+
+                setReprintTop(false);
+            }
+
+            // Reprint bottom screen if needed
+            if (general_status.do_reprint_bottom) {
+                nocashMessage("Reprint bottom");
+                consoleSelect(&bottom_console);
+                consoleClear();
+                switch (general_status.current_status) {
+                    case MAIN_MENU:
+                        printMainMenu();
+                        break;
+                    case SETTINGS_MENU:
+                        printSettingsMenu(&bottom_console);
+                        break;
+                    case RUNNING_PROCESS:
+                        printProcess(&bottom_console);
+                        break;
+                }
+                setReprintBottom(false);
+            }
         }
     }
 }

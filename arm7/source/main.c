@@ -39,8 +39,18 @@
 #include <nds.h>
 #include "console_type.h"
 
+bool loop = true;
+
 void vblank_handler(void) {
     inputGetAndSend();
+}
+
+void power_button_callback(void) {
+    loop = false;
+}
+
+void FIFO_handler(u32 value, void *userdata) {
+    loop = false;
 }
 
 int main(int argc, char *argv[]) {
@@ -55,6 +65,9 @@ int main(int argc, char *argv[]) {
     installSystemFIFO();
     irqSet(IRQ_VBLANK, vblank_handler);
     irqEnable(IRQ_VBLANK);
+
+    setPowerButtonCB(power_button_callback);
+    fifoSetValue32Handler(FIFO_USER_01, FIFO_handler, NULL);
 
     int old_IME = enterCriticalSection();
     if (!(REG_POWERCNT & POWER_WIFI))
@@ -90,7 +103,7 @@ int main(int argc, char *argv[]) {
 
     fifoSendValue32(FIFO_USER_01, (u32)console_type);
 
-    while (1) {
+    while (loop) {
         // If there's a better way to let the ARM7 idle, please do tell me
         swiWaitForVBlank();
     }
