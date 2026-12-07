@@ -26,7 +26,8 @@ For nativating the menus, follow the on-screen instructions.
 Once the process is started, hold dpad up to temporarly show a blue screen at maximum brightness, right for yellow, down for white, and left for black; hold X to print the remaining time and number of cycles.  
 When the screens or backlight are off, the screens/backlight will temporarly turn back on when a button is being held, but please avoid doing it repeatedly and/or rapidly during the screen off phase as it's probably not the best for the screens and nullifies the whole purpose of letting the screens rest.  
 It is possible to disable the screen off phase by setting it's duration to 0, but **this is not generally recommended especially at higher backlight levels**.  
-**Note:** this application refuses to run at all on a 3DS, or in DS mode on a DSi (which includes most flashcarts, as they don't run in DSi mode), since in both cases setting different backlight levels does not work.
+**Note:** this application refuses to run at all on a 3DS, or in DS mode on a DSi (which includes most flashcarts, as they don't run in DSi mode), since in both cases setting different backlight levels does not work.  
+**Note:** on DSi, and possibly on older consoles with cheat codes, it's possible for the user to change the backlight level while any software is running; avoid doing this while the process is running, as the application does not detect when this happens and will thus not reset it until the next screen on phase.  
 
 # Epilepsy warning
 The cycling colors mode features rapidly fading colors.
