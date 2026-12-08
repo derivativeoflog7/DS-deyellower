@@ -18,20 +18,7 @@
 #define BACKLIGHT_UNDEFINED -2
 
 // init process status, backdrop color is set black since that's the color in the menus
-static ProcessStatus process_status = {
-    .current_backdrop_color = BLACK,
-    /* Initialize backlight levels to a dummy, one-time value to force
-     * handle_backlight to run when starting the process to set the
-     * correct backlight level
-     */
-    .current_backlight_bottom = BACKLIGHT_UNDEFINED,
-    .current_backlight_top = BACKLIGHT_UNDEFINED,
-    .do_print_time = false,
-    .cycling_colors_status = {
-        .backdrop_color = BLACK,
-        .current_phase = BLACK_TO_BLUE
-    }
-};
+static ProcessStatus process_status;
 
 /**
  * Timer handler called every second
@@ -49,7 +36,7 @@ static void timer_handler() {
     }
 
     // Check if time ran out for current phase
-    if (!process_status.remaining_seconds) {
+    if (process_status.remaining_seconds == 0) {
         // Invert screen on phase and set reprint, except if screen off phase has a duration of 0
         if (current_settings.screen_off_duration_mins > 0) {
             process_status.is_screen_on_phase = !process_status.is_screen_on_phase;
@@ -58,15 +45,13 @@ static void timer_handler() {
         }
 
         // If no more cycles remain, shutdown
-        if (!process_status.remaining_cycles)
+        if (process_status.remaining_cycles == 0)
             systemShutDown();
 
         // Handle phase switching
         if (process_status.is_screen_on_phase) {
-
             // Decrease remaining cycles
             process_status.remaining_cycles--;
-
             // Init timer
             process_status.remaining_seconds = current_settings.screen_on_duration_mins * 60;
         } else {
@@ -81,7 +66,7 @@ static void timer_handler() {
  * @param backlight_level backlight level to set
  * @param max_backlight_level max backlight level, used to adjust for console type
  */
-void setBacklightAdjusted(
+static void setBacklightAdjusted(
     const unsigned int backlight_level,
     const unsigned int max_backlight_level
 ) {
@@ -121,7 +106,7 @@ static void handleBacklight(
      */
 	GeneralStatus general_status = getGeneralStatus();
 	Settings current_settings = getCurrentSettings();
-    bool has_backlight_changed = 0; //flag
+    bool has_backlight_changed = false; //flag
 	const bool is_screen_on_phase = process_status.is_screen_on_phase;
 	int *current_backlight_bottom = &process_status.current_backlight_bottom,
 		*current_backlight_top = &process_status.current_backlight_top,
@@ -170,7 +155,7 @@ static void handleBacklight(
 
         powerOn(POWER_LCD);
         nocashMessage("Turned ON the screens");
-        has_backlight_changed = 1;
+        has_backlight_changed = true;
     }
     // ...and vice versa
     else if (*last_backlight_bottom != SCREEN_OFF && *current_backlight_bottom == SCREEN_OFF) {
@@ -179,7 +164,7 @@ static void handleBacklight(
 
         powerOff(POWER_LCD);
         nocashMessage("Turned OFF the screens");
-        has_backlight_changed = 1;
+        has_backlight_changed = true;
     }
 
     // If both screens have backlight turned on...
@@ -192,7 +177,7 @@ static void handleBacklight(
             setBacklightAdjusted(*current_backlight_bottom, max_backlight_level);
             snprintf(debug_buffer, DEBUG_BUFFER_SIZE, "Set backlight to %d", *current_backlight_bottom);
             nocashMessage(debug_buffer);
-            has_backlight_changed = 1;
+            has_backlight_changed = true;
         }
     // ...if both screens have backlight off, turn them off if they weren't last time...
     } else if (
@@ -201,7 +186,7 @@ static void handleBacklight(
     ) {
         systemSetBacklightLevel(PM_BACKLIGHT_OFF);
         nocashMessage("Set backlight to 0");
-        has_backlight_changed = 1;
+        has_backlight_changed = true;
     // ...if bottom screen is on and top is off, and if their level is different from last time, set backlight level then turn top off...
     } else if (
         (*current_backlight_bottom > PM_BACKLIGHT_OFF && *current_backlight_top == PM_BACKLIGHT_OFF) &&
@@ -211,7 +196,7 @@ static void handleBacklight(
         powerOff(PM_BACKLIGHT_TOP);
         snprintf(debug_buffer, DEBUG_BUFFER_SIZE, "Set backlight to %d, then turned OFF top screen", *current_backlight_bottom);
         nocashMessage(debug_buffer);
-        has_backlight_changed = 1;
+        has_backlight_changed = true;
     // ...vice versa of the above
     } else if (
         (*current_backlight_top > PM_BACKLIGHT_OFF && *current_backlight_bottom == PM_BACKLIGHT_OFF) &&
@@ -221,7 +206,7 @@ static void handleBacklight(
         powerOff(PM_BACKLIGHT_BOTTOM);
         snprintf(debug_buffer, DEBUG_BUFFER_SIZE, "Set backlight to %d, then turned OFF bottom screen", *current_backlight_top);
         nocashMessage(debug_buffer);
-        has_backlight_changed = 1;
+        has_backlight_changed = true;
     }
 
     if (has_backlight_changed) {
@@ -390,19 +375,35 @@ void fadeColors() {
  */
 void startProcess(const u16 keys_held) {
     Settings current_settings = getCurrentSettings();
-    setBackdropBoth(WHITE);
+    assert(current_settings.cycle_count > 0);
+    assert(current_settings.screen_on_duration_mins > 0);
 
+    // Init process status
+    process_status = (ProcessStatus){
+        /* Initialize backlight levels to a dummy, one-time value to force
+         * handle_backlight to run when starting the process to set the
+         * correct backlight level
+         */
+        .current_backlight_bottom = BACKLIGHT_UNDEFINED,
+        .current_backlight_top = BACKLIGHT_UNDEFINED,
+        .do_print_time = false,
+        .cycling_colors_status = {
+            .backdrop_color = BLACK,
+            .current_phase = BLACK_TO_BLUE
+        },
+        .is_screen_on_phase = true,
+        .remaining_seconds = current_settings.screen_on_duration_mins * 60,
+        .remaining_cycles = current_settings.cycle_count - 1,
+        .last_backdrop_color = BLACK,
+        .current_backdrop_color = WHITE
+    };
     switch (current_settings.mode) {
         case CYCLING_COLORS:
             process_status.general_timer = current_settings.cycling_colors_settings.delay;
-        case WHITE_SCREEN:
             break;
+        default:
     }
 
-    process_status.is_screen_on_phase = true;
-    process_status.remaining_seconds = current_settings.screen_on_duration_mins * 60;
-    process_status.remaining_cycles = current_settings.cycle_count - 1;
-    process_status.current_backdrop_color = WHITE;
     setCurrentStatus(RUNNING_PROCESS);
     setReprintBottom(true);
     setReprintTop(true);
