@@ -20,6 +20,12 @@
 // init process status, backdrop color is set black since that's the color in the menus
 static ProcessStatus process_status = {
     .current_backdrop_color = BLACK,
+    /* Initialize backlight levels to a dummy, one-time value to force
+     * handle_backlight to run when starting the process to set the
+     * correct backlight level
+     */
+    .current_backlight_bottom = BACKLIGHT_UNDEFINED,
+    .current_backlight_top = BACKLIGHT_UNDEFINED,
     .do_print_time = false,
     .cycling_colors_status = {
         .backdrop_color = BLACK,
@@ -397,9 +403,6 @@ void startProcess(const u16 keys_held) {
     process_status.remaining_seconds = current_settings.screen_on_duration_mins * 60;
     process_status.remaining_cycles = current_settings.cycle_count - 1;
     process_status.current_backdrop_color = WHITE;
-    // Set current backlight to dummy, one-time value to force handle_backlight to run
-    // since we don't know the backlight level when the process is started
-    process_status.current_backlight_top = process_status.current_backlight_bottom = BACKLIGHT_UNDEFINED;
     setCurrentStatus(RUNNING_PROCESS);
     setReprintBottom(true);
     setReprintTop(true);

@@ -8,7 +8,7 @@ GAME_SUBTITLE	:=
 GAME_AUTHOR	:= by derivativeoflog7
 GAME_ICON     	:= icon.bmp
 
-CFLAGS	+= "-Iarm7/include"
+CFLAGS	+= -Iarm7/include -Wall
 
 ifdef SKIP_CONSOLE_CHECK
 	CFLAGS	+= -DSKIP_CONSOLE_CHECK
